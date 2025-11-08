@@ -1,11 +1,10 @@
 import { Request, Response } from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { prisma } from "../config/database"; // Asumiendo que exportas prisma desde aquí
+import { prisma } from "../config/database";
 import { UserCreateInput, UserResponse } from "../types";
-import verifyToken from "../middlewares/auth.middleware";
 
-const JWT_SECRET = process.env.JWT_SECRET || "tu_secreto_super_seguro_aqui";
+const JWT_SECRET = process.env.JWT_SECRET as string;
 const SALT_ROUNDS = 10;
 
 // Función para excluir campos sensibles
