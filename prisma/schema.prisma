@@ -37,6 +37,8 @@ model UserSession {
   replaceBy     String?
   
   user          User     @relation(fields: [userId], references: [id])
+
+  @@unique([userId, deviceId])
 }
 
 model Category {

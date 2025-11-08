@@ -91,58 +91,87 @@ export const signup = async (req: Request, res: Response) => {
 export const login = async (req: Request, res: Response) => {
   try {
     const { email, password } = req.body;
+    let { deviceId } = req.cookies; 
 
-    // Buscar usuario
     const user = await prisma.user.findUnique({
-      where: { email },
+      where: { email: email },
     });
 
     if (!user) {
       return res.status(401).json({ error: "Credenciales inválidas" });
     }
 
-    // Verificar contraseña
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
       return res.status(401).json({ error: "Credenciales inválidas" });
     }
 
-    const accessToken = generateAccessToken(user.id,user.email);
+    const accessToken = generateAccessToken(user.id, user.email);
     const refreshToken = generateRefreshToken(user.id);
 
-    await prisma.userSession.create({
-      data:{
-        tokenId: crypto.randomUUID(),
-        refreshToken: refreshToken,
-        deviceId: crypto.randomUUID(),
-        userAgent: req.headers["user-agent"] || "Unknown",
-        ip: req.ip,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-        userId: user.id,
+    if (!deviceId) {
+      deviceId = crypto.randomUUID();
+    }
+
+    const existingSession = await prisma.userSession.findUnique({
+      where: {
+        userId_deviceId: { userId: user.id, deviceId },
       },
     });
 
-    res.cookie("AccessToken",accessToken,{
+    if (existingSession) {
+      await prisma.userSession.update({
+        where: { userId_deviceId: { userId: user.id, deviceId } },
+        data: {
+          refreshToken,
+          lastUsedAt: new Date(),
+          userAgent: req.headers["user-agent"] || "Unknown",
+          ip: req.ip || "unknown",
+        },
+      });
+    } else {
+      await prisma.userSession.create({
+        data: {
+          tokenId: crypto.randomUUID(),
+          refreshToken,
+          deviceId,
+          userAgent: req.headers["user-agent"] || "Unknown",
+          ip: req.ip || "unknown",
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 días
+          userId: user.id,
+        },
+      });
+    }
+
+    res.cookie("AccessToken", accessToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV == "production" ? "none" : "lax",
-      maxAge: 24 * 60 * 60 * 1000,
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      maxAge: 24 * 60 * 60 * 1000, // 1 día
     });
 
-    res.cookie("RefreshToken", refreshToken,{
+    res.cookie("RefreshToken", refreshToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV == "production" ? "none" : "lax",
-      maxAge: 24 * 60 * 60 * 1000,
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 días
     });
 
-    res.json({
+    res.cookie("deviceId", deviceId, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      maxAge: 365 * 24 * 60 * 60 * 1000, // 1 año (identifica dispositivo)
+    });
+
+    return res.status(200).json({
       message: "Inicio de sesión exitoso",
       user: excludePassword(user),
     });
+
   } catch (error) {
     console.error("Error en login:", error);
-    res.status(500).json({ error: "Error al iniciar sesión" });
+    return res.status(500).json({ error: "Error al iniciar sesión" });
   }
 };
 
