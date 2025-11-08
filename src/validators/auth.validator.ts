@@ -2,25 +2,14 @@ import { body, validationResult } from "express-validator";
 import { Request, Response, NextFunction } from "express";
 
 export const signupValidation = [
-  body("nombres")
+  body("nickname")
     .trim()
     .notEmpty()
     .withMessage("El nombre es requerido")
     .isLength({ min: 2 })
     .withMessage("El nombre debe tener al menos 2 caracteres"),
 
-  body("apellidos")
-    .trim()
-    .notEmpty()
-    .withMessage("Los apellidos son requeridos")
-    .isLength({ min: 2 })
-    .withMessage("Los apellidos deben tener al menos 2 caracteres"),
-
-  body("edad")
-    .isInt({ min: 18, max: 120 })
-    .withMessage("La edad debe ser un número entre 18 y 120"),
-
-  body("correoElectronico")
+  body("email")
     .trim()
     .notEmpty()
     .withMessage("El correo electrónico es requerido")
@@ -28,7 +17,7 @@ export const signupValidation = [
     .withMessage("Debe proporcionar un correo electrónico válido")
     .normalizeEmail(),
 
-  body("contraseña")
+  body("password")
     .isLength({ min: 8 })
     .withMessage("La contraseña debe tener al menos 8 caracteres")
     .matches(
@@ -38,8 +27,8 @@ export const signupValidation = [
       "La contraseña debe contener al menos una mayúscula y un carácter especial"
     ),
 
-  body("confirmarContraseña").custom((value, { req }) => {
-    if (value !== req.body.contraseña) {
+  body("comfirmPassword").custom((value, { req }) => {
+    if (value !== req.body.password) {
       throw new Error("Las contraseñas no coinciden");
     }
     return true;
@@ -47,14 +36,14 @@ export const signupValidation = [
 ];
 
 export const loginValidation = [
-  body("correoElectronico")
+  body("email")
     .trim()
     .notEmpty()
     .withMessage("El correo electrónico es requerido")
     .isEmail()
     .withMessage("Debe proporcionar un correo electrónico válido"),
 
-  body("contraseña").notEmpty().withMessage("La contraseña es requerida"),
+  body("password").notEmpty().withMessage("La contraseña es requerida"),
 ];
 
 export const validate = (req: Request, res: Response, next: NextFunction) => {

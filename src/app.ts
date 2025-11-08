@@ -1,6 +1,10 @@
 import express from "express";
 import cors from "cors";
 import authRoutes from "./routes/auth.routes";
+import transactionRoutes from "./routes/transactions.routes";
+import accountRoutes from "./routes/account.routes";
+import tagPocketRoutes from "./routes/tagPocket.routes";
+import categoryRoutes from "./routes/category.routes";
 
 const app = express();
 
@@ -11,6 +15,10 @@ app.use(express.urlencoded({ extended: true }));
 
 // Rutas
 app.use("/api/auth", authRoutes);
+app.use("/api/transaction",transactionRoutes);
+app.use("/api/account",accountRoutes);
+app.use("/api/tag",tagPocketRoutes);
+app.use("/api/category",categoryRoutes);
 
 // Ruta de prueba
 app.get("/", (req, res) => {
