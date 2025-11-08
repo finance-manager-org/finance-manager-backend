@@ -1,9 +1,10 @@
 import { Request, Response } from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { prisma } from "../config/database";
+import prisma from "../config/db";
 import { UserCreateInput, UserResponse } from "../types";
 import sendEmail from "../utils/sendEmail";
+import { generateAccessToken, generateRefreshToken } from "../middlewares/auth.middleware";
 
 const JWT_SECRET = process.env.JWT_SECRET as string;
 const SALT_ROUNDS = 10;
@@ -14,14 +15,49 @@ const excludePassword = (user: any): UserResponse => {
   return userWithoutPassword;
 };
 
+export const refreshToken = async (req: Request, res: Response) => {
+
+  const refreshToken = req.cookies.refreshToken;
+
+  if (!refreshToken) return res.status(401).json({ error: "Missing refresh token" });
+
+  // 1. Verifica que el token exista en la DB
+  const session = await prisma.userSession.findUnique({
+    where: { refreshToken },
+    include: { user: true },
+  });
+
+  if (!session) return res.status(403).json({ error: "Invalid session" });
+
+  if (session.revoke) return res.status(403).json({error: "Invalid session"});
+
+  // 2. Verifica que el refresh token sea válido
+  try {
+    jwt.verify(refreshToken, process.env.REFRESH_SECRET as string);
+  } catch {
+    return res.status(403).json({ error: "Invalid refresh token" });
+  }
+
+  // 3. Genera un nuevo access token
+  const newAccessToken = generateAccessToken(session.user.id, session.user.email);
+
+  res.cookie("accessToken", newAccessToken, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "strict",
+  });
+
+  res.json({ message: "Token refreshed" });
+}
+
 export const signup = async (req: Request, res: Response) => {
   try {
-    const { nombres, apellidos, edad, correoElectronico, contraseña } =
+    const { nickname, email, password } =
       req.body;
 
     // Verificar si el usuario ya existe
     const existingUser = await prisma.user.findUnique({
-      where: { correoElectronico },
+      where: { email },
     });
 
     if (existingUser) {
@@ -31,27 +67,19 @@ export const signup = async (req: Request, res: Response) => {
     }
 
     // Hash de la contraseña
-    const hashedPassword = await bcrypt.hash(contraseña, SALT_ROUNDS);
+    const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
 
     // Crear nuevo usuario
     const newUser = await prisma.user.create({
       data: {
-        nombres,
-        apellidos,
-        edad: parseInt(edad),
-        correoElectronico,
-        contraseña: hashedPassword,
+        email: email,
+        password: hashedPassword,
+        nickname: nickname,
       },
-    });
-
-    // Generar token JWT
-    const token = jwt.sign({ userId: newUser.id }, JWT_SECRET, {
-      expiresIn: "7d",
     });
 
     res.status(201).json({
       message: "Usuario registrado exitosamente",
-      token,
       user: excludePassword(newUser),
     });
   } catch (error) {
@@ -62,11 +90,11 @@ export const signup = async (req: Request, res: Response) => {
 
 export const login = async (req: Request, res: Response) => {
   try {
-    const { correoElectronico, contraseña } = req.body;
+    const { email, password } = req.body;
 
     // Buscar usuario
     const user = await prisma.user.findUnique({
-      where: { correoElectronico },
+      where: { email },
     });
 
     if (!user) {
@@ -74,23 +102,38 @@ export const login = async (req: Request, res: Response) => {
     }
 
     // Verificar contraseña
-    const isPasswordValid = await bcrypt.compare(contraseña, user.contraseña);
+    const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
       return res.status(401).json({ error: "Credenciales inválidas" });
     }
 
-    // Generar token JWT
-    const token = jwt.sign({ userId: user.id }, JWT_SECRET, {
-      expiresIn: "7d",
+    const accessToken = generateAccessToken(user.id,user.email);
+    const refreshToken = generateRefreshToken(user.id);
+
+    await prisma.userSession.create({
+      data:{
+        tokenId: crypto.randomUUID(),
+        refreshToken: refreshToken,
+        deviceId: crypto.randomUUID(),
+        userAgent: req.headers["user-agent"] || "Unknown",
+        ip: req.ip,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        userId: user.id,
+      },
     });
 
-    // ✅ GUARDAR TOKEN EN COOKIE HTTP-ONLY
-    res.cookie("authToken", token, {
-      httpOnly: true, // ✅ NO accesible desde JavaScript (previene XSS)
-      secure: process.env.NODE_ENV === "production", // ✅ Solo HTTPS en producción
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax", // ✅ Para CORS
-      maxAge: 24 * 60 * 60 * 1000, // 24 horas en milisegundos
-      path: "/",
+    res.cookie("AccessToken",accessToken,{
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV == "production" ? "none" : "lax",
+      maxAge: 24 * 60 * 60 * 1000,
+    });
+
+    res.cookie("RefreshToken", refreshToken,{
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV == "production" ? "none" : "lax",
+      maxAge: 24 * 60 * 60 * 1000,
     });
 
     res.json({
@@ -103,8 +146,46 @@ export const login = async (req: Request, res: Response) => {
   }
 };
 
+export const allLogout = (req: Request, res: Response) => {
+
+  prisma.userSession.deleteMany({
+    where: {refreshToken: req.cookies.RefreshToken}
+  });
+
+  res.clearCookie("AccessToken", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    path: "/",
+  });
+
+  res.clearCookie("RefreshToken", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    path: "/",
+  });
+  res.json({ message: "Sesión cerrada exitosamente" });
+
+};
+
 export const logout = (req: Request, res: Response) => {
-  res.clearCookie("authToken", {
+
+  prisma.userSession.update({ 
+    where: { refreshToken: req.cookies.RefreshToken },
+    data:{
+      revoke: true,
+    }
+  });
+
+  res.clearCookie("AccessToken", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    path: "/",
+  });
+
+  res.clearCookie("RefreshToken", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
@@ -149,7 +230,7 @@ export const recoverPass = async (req: Request, res: Response) => {
      * Find user by email.
      * May throw error if user doesn't exist.
      */
-    const user = await prisma.usuario.findUnique({
+    const user = await prisma.user.findUnique({
       where: { email: email.toLowerCase().trim() },
     });
 
