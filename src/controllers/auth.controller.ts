@@ -21,7 +21,6 @@ export const refreshToken = async (req: Request, res: Response) => {
 
   if (!refreshToken) return res.status(401).json({ error: "Missing refresh token" });
 
-  // 1. Verifica que el token exista en la DB
   const session = await prisma.userSession.findUnique({
     where: { refreshToken },
     include: { user: true },
@@ -31,14 +30,12 @@ export const refreshToken = async (req: Request, res: Response) => {
 
   if (session.revoke) return res.status(403).json({error: "Invalid session"});
 
-  // 2. Verifica que el refresh token sea válido
   try {
     jwt.verify(refreshToken, process.env.REFRESH_SECRET as string);
   } catch {
     return res.status(403).json({ error: "Invalid refresh token" });
   }
 
-  // 3. Genera un nuevo access token
   const newAccessToken = generateAccessToken(session.user.id, session.user.email);
 
   res.cookie("accessToken", newAccessToken, {
@@ -55,7 +52,6 @@ export const signup = async (req: Request, res: Response) => {
     const { nickname, email, password } =
       req.body;
 
-    // Verificar si el usuario ya existe
     const existingUser = await prisma.user.findUnique({
       where: { email },
     });
@@ -69,7 +65,6 @@ export const signup = async (req: Request, res: Response) => {
     // Hash de la contraseña
     const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
 
-    // Crear nuevo usuario
     const newUser = await prisma.user.create({
       data: {
         email: email,
@@ -161,7 +156,7 @@ export const login = async (req: Request, res: Response) => {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      maxAge: 365 * 24 * 60 * 60 * 1000, // 1 año (identifica dispositivo)
+      maxAge: 365 * 24 * 60 * 60 * 1000, // 1 año
     });
 
     return res.status(200).json({
@@ -260,18 +255,15 @@ export const recoverPass = async (req: Request, res: Response) => {
       where: { email: email.toLowerCase().trim() },
     });
 
-    // Siempre devolver mensaje genérico (para evitar enumeración)
     if (!user) {
       return res.status(202).json({
         message: "Si el correo es válido, recibirá instrucciones",
       });
     }
 
-    // Generar token único de recuperación (válido 1 hora)
     const token = generateAccessToken(user.id,user.email);
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
-    // Guardar el token en la BD (invalida otros anteriores)
     await prisma.passwordReset.create({
       data: {
         token,
@@ -280,7 +272,6 @@ export const recoverPass = async (req: Request, res: Response) => {
       },
     });
 
-    // URL del frontend
     const frontendUrl =
       process.env.NODE_ENV === "production"
         ? process.env.FRONTEND_URL_PROD
@@ -288,7 +279,6 @@ export const recoverPass = async (req: Request, res: Response) => {
 
     const resetUrl = `${frontendUrl}/restablecer?token=${token}`;
 
-    // Enviar correo
     await sendEmail(
       user.email,
       "Restablecer contraseña",
@@ -312,7 +302,6 @@ export const resetPass = async (req: Request, res: Response) => {
     const { token } = req.params;
     const { password, confirmPassword } = req.body;
 
-    // Validación de campos
     if (!password || !confirmPassword) {
       return res.status(400).json({
         error: "La contraseña y confirmación son requeridas",
@@ -325,7 +314,6 @@ export const resetPass = async (req: Request, res: Response) => {
       });
     }
 
-    // Validación de fortaleza de contraseña
     const regex =
       /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#.])[A-Za-z\d@$!%*?&#.]{8,}$/;
     if (!regex.test(password)) {
@@ -350,17 +338,14 @@ export const resetPass = async (req: Request, res: Response) => {
       });
     }
 
-    // Hashear la nueva contraseña
     const saltRounds = 10;
     const hashedPassword = await bcrypt.hash(password, saltRounds);
 
-    // Actualizar la contraseña del usuario
     await prisma.user.update({
       where: { id: resetRecord.userId },
       data: { password: hashedPassword },
     });
 
-    // Marcar el token como usado
     await prisma.passwordReset.update({
       where: { id: resetRecord.id },
       data: { used: true },

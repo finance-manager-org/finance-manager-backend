@@ -5,6 +5,8 @@ import transactionRoutes from "./routes/transactions.routes";
 import accountRoutes from "./routes/account.routes";
 import tagPocketRoutes from "./routes/tagPocket.routes";
 import categoryRoutes from "./routes/category.routes";
+import "./jobs/cleanupSessions";
+
 
 const app = express();
 
