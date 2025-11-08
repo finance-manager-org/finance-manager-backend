@@ -19,6 +19,7 @@ model User {
   // Relaciones
   session   UserSession[]
   accounts   Account[]
+  passwordReset  PasswordReset[]
 }
 
 model UserSession {
@@ -152,3 +153,14 @@ model Notifications {
   tagPocket     TagPocket @relation(fields: [tagPocketId], references: [id])
 
 }
+
+model PasswordReset {
+  id         Int      @id @default(autoincrement())
+  token      String   @unique
+  userId     Int
+  expiresAt  DateTime
+  used       Boolean  @default(false)
+
+  user       User     @relation(fields: [userId], references: [id])
+}
+
