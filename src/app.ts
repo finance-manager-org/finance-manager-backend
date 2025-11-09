@@ -5,13 +5,23 @@ import transactionRoutes from "./routes/transactions.routes";
 import accountRoutes from "./routes/account.routes";
 import tagPocketRoutes from "./routes/tagPocket.routes";
 import categoryRoutes from "./routes/category.routes";
-import "./jobs/cleanupSessions";
+import cookieParser from "cookie-parser";
+import "./jobs/cleanUpSeccions";
 
 
 const app = express();
 
 // Middlewares
-app.use(cors());
+
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL || "http://localhost:5173", 
+    credentials: true, 
+    optionsSuccessStatus: 200
+  })
+);
+
+app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

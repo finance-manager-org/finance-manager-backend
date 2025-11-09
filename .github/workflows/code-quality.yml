@@ -1,0 +1,32 @@
+name: Code Quality
+
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+
+jobs:
+  lint-and-analyze:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npx eslint "src/**/*.ts"
+
+      - name: Run JSDoc check
+        run: npx eslint --ext .ts --rule "jsdoc/require-description: warn" src/
+
+      - name: Detect duplicate code
+        run: npx jscpd --min-tokens 30 src/
