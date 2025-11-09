@@ -6,7 +6,7 @@ import {
   getTransactionsByDate,
   getTransactionsByTypeAndDate,
   updateTransaction,
-  deleteTransaction
+  deleteTransaction,
 } from "../controllers/transactions.controller";
 import {
   signupValidation,
@@ -17,13 +17,13 @@ import verifyToken from "../middlewares/auth.middleware";
 
 const router = Router();
 
-router.post("/",createTransaction,verifyToken);
-router.get("/", getAllTransactions,verifyToken);
-router.get("/:id",getTransactionById,verifyToken);
-router.get("/byDate",getTransactionsByDate,verifyToken);
-router.get("/byTypeDate",getTransactionsByTypeAndDate, verifyToken);
-router.put("/",updateTransaction,verifyToken);
-router.delete("/",deleteTransaction,verifyToken);
+router.post("/", verifyToken, createTransaction);
+router.get("/", verifyToken, getAllTransactions);
+router.get("/:id", verifyToken, getTransactionById);
+router.get("/byDate", verifyToken, getTransactionsByDate);
+router.get("/byTypeDate", verifyToken, getTransactionsByTypeAndDate);
+router.put("/", verifyToken, updateTransaction);
+router.delete("/", verifyToken, deleteTransaction);
 
 /*
 router.post("/signup", signupValidation, validate, signup);
