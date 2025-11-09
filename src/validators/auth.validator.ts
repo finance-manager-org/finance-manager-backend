@@ -27,7 +27,7 @@ export const signupValidation = [
       "La contraseña debe contener al menos una mayúscula y un carácter especial"
     ),
 
-  body("comfirmPassword").custom((value, { req }) => {
+  body("confirmPassword").custom((value, { req }) => {
     if (value !== req.body.password) {
       throw new Error("Las contraseñas no coinciden");
     }
