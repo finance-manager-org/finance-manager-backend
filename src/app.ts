@@ -6,7 +6,7 @@ import accountRoutes from "./routes/account.routes";
 import tagPocketRoutes from "./routes/tagPocket.routes";
 import categoryRoutes from "./routes/category.routes";
 import cookieParser from "cookie-parser";
-import "./jobs/cleanUpSeccions";
+//import "./jobs/cleanUpSeccions";
 
 
 const app = express();
