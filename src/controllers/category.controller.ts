@@ -7,16 +7,15 @@ import prisma from "../config/db";
  */
 export const createCategory = async (req: Request, res: Response) => {
   try {
-    const { tipo, isIncome } = req.body;
+    const { tipo } = req.body;
 
-    if (!tipo || isIncome === undefined) {
-      return res.status(400).json({ error: "Faltan 'tipo' o 'isIncome'" });
+    if (!tipo) {
+      return res.status(400).json({ error: "Falta el campo 'tipo'" });
     }
 
     const category = await prisma.category.create({
       data: {
         tipo,
-        Isincome: Boolean(isIncome),
       },
     });
 
@@ -72,7 +71,7 @@ export const getCategoryById = async (req: Request, res: Response) => {
 export const updateCategory = async (req: Request, res: Response) => {
     try {
       const { id } = req.params;
-      const { tipo, isIncome } = req.body;
+      const { tipo } = req.body;
   
       const existing = await prisma.category.findUnique({
         where: { id: Number(id) },
@@ -86,8 +85,6 @@ export const updateCategory = async (req: Request, res: Response) => {
         where: { id: Number(id) },
         data: {
           tipo: tipo ?? existing.tipo,
-          Isincome:
-            isIncome !== undefined ? Boolean(isIncome) : existing.Isincome,
         },
       });
   

@@ -4,7 +4,10 @@ import jwt from "jsonwebtoken";
 import prisma from "../config/db";
 import { UserCreateInput, UserResponse } from "../types";
 import sendEmail from "../utils/sendEmail";
-import { generateAccessToken, generateRefreshToken } from "../middlewares/auth.middleware";
+import {
+  generateAccessToken,
+  generateRefreshToken,
+} from "../middlewares/auth.middleware";
 
 const JWT_SECRET = process.env.JWT_SECRET as string;
 const SALT_ROUNDS = 10;
@@ -16,10 +19,10 @@ const excludePassword = (user: any): UserResponse => {
 };
 
 export const refreshToken = async (req: Request, res: Response) => {
-
   const refreshToken = req.cookies.refreshToken;
 
-  if (!refreshToken) return res.status(401).json({ error: "Missing refresh token" });
+  if (!refreshToken)
+    return res.status(401).json({ error: "Missing refresh token" });
 
   const session = await prisma.userSession.findUnique({
     where: { refreshToken },
@@ -28,7 +31,7 @@ export const refreshToken = async (req: Request, res: Response) => {
 
   if (!session) return res.status(403).json({ error: "Invalid session" });
 
-  if (session.revoke) return res.status(403).json({error: "Invalid session"});
+  if (session.revoke) return res.status(403).json({ error: "Invalid session" });
 
   try {
     jwt.verify(refreshToken, process.env.REFRESH_SECRET as string);
@@ -36,7 +39,10 @@ export const refreshToken = async (req: Request, res: Response) => {
     return res.status(403).json({ error: "Invalid refresh token" });
   }
 
-  const newAccessToken = generateAccessToken(session.user.id, session.user.email);
+  const newAccessToken = generateAccessToken(
+    session.user.id,
+    session.user.email
+  );
 
   res.cookie("accessToken", newAccessToken, {
     httpOnly: true,
@@ -45,12 +51,11 @@ export const refreshToken = async (req: Request, res: Response) => {
   });
 
   res.json({ message: "Token refreshed" });
-}
+};
 
 export const signup = async (req: Request, res: Response) => {
   try {
-    const { nickname, email, password } =
-      req.body;
+    const { nickname, email, password } = req.body;
 
     const existingUser = await prisma.user.findUnique({
       where: { email },
@@ -86,7 +91,7 @@ export const signup = async (req: Request, res: Response) => {
 export const login = async (req: Request, res: Response) => {
   try {
     const { email, password } = req.body;
-    let { deviceId } = req.cookies; 
+    let { deviceId } = req.cookies;
 
     const user = await prisma.user.findUnique({
       where: { email: email },
@@ -163,7 +168,6 @@ export const login = async (req: Request, res: Response) => {
       message: "Inicio de sesión exitoso",
       user: excludePassword(user),
     });
-
   } catch (error) {
     console.error("Error en login:", error);
     return res.status(500).json({ error: "Error al iniciar sesión" });
@@ -171,9 +175,8 @@ export const login = async (req: Request, res: Response) => {
 };
 
 export const allLogout = (req: Request, res: Response) => {
-
   prisma.userSession.deleteMany({
-    where: {refreshToken: req.cookies.RefreshToken}
+    where: { refreshToken: req.cookies.RefreshToken },
   });
 
   res.clearCookie("AccessToken", {
@@ -190,16 +193,14 @@ export const allLogout = (req: Request, res: Response) => {
     path: "/",
   });
   res.json({ message: "Sesión cerrada exitosamente" });
-
 };
 
 export const logout = (req: Request, res: Response) => {
-
-  prisma.userSession.update({ 
+  prisma.userSession.update({
     where: { refreshToken: req.cookies.RefreshToken },
-    data:{
+    data: {
       revoke: true,
-    }
+    },
   });
 
   res.clearCookie("AccessToken", {
@@ -220,7 +221,7 @@ export const logout = (req: Request, res: Response) => {
 
 export const getProfile = async (req: Request, res: Response) => {
   try {
-    const userId = req.user?.userId;
+    const userId = req.user?.id;
 
     if (!userId) {
       return res.status(401).json({ error: "No autenticado" });
@@ -261,7 +262,7 @@ export const recoverPass = async (req: Request, res: Response) => {
       });
     }
 
-    const token = generateAccessToken(user.id,user.email);
+    const token = generateAccessToken(user.id, user.email);
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
     await prisma.passwordReset.create({
@@ -295,7 +296,6 @@ export const recoverPass = async (req: Request, res: Response) => {
     });
   }
 };
-
 
 export const resetPass = async (req: Request, res: Response) => {
   try {
