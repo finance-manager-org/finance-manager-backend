@@ -19,7 +19,9 @@ export const createCategory = async (req: Request, res: Response) => {
       },
     });
 
-    res.status(201).json({ message: "Categoría creada exitosamente", category });
+    res
+      .status(201)
+      .json({ message: "Categoría creada exitosamente", category });
   } catch (error) {
     console.error("Error creando categoría:", error);
     res.status(500).json({ error: "Error al crear categoría" });
@@ -69,32 +71,31 @@ export const getCategoryById = async (req: Request, res: Response) => {
  * Actualizar categoría
  */
 export const updateCategory = async (req: Request, res: Response) => {
-    try {
-      const { id } = req.params;
-      const { tipo } = req.body;
-  
-      const existing = await prisma.category.findUnique({
-        where: { id: Number(id) },
-      });
-  
-      if (!existing) {
-        return res.status(404).json({ error: "Categoría no encontrada" });
-      }
-  
-      const updated = await prisma.category.update({
-        where: { id: Number(id) },
-        data: {
-          tipo: tipo ?? existing.tipo,
-        },
-      });
-  
-      res.json({ message: "Categoría actualizada", category: updated });
-    } catch (error) {
-      console.error("Error actualizando categoría:", error);
-      res.status(500).json({ error: "Error al actualizar categoría" });
+  try {
+    const { id } = req.params;
+    const { tipo } = req.body;
+
+    const existing = await prisma.category.findUnique({
+      where: { id: Number(id) },
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: "Categoría no encontrada" });
     }
-  };
-  
+
+    const updated = await prisma.category.update({
+      where: { id: Number(id) },
+      data: {
+        tipo: tipo ?? existing.tipo,
+      },
+    });
+
+    res.json({ message: "Categoría actualizada", category: updated });
+  } catch (error) {
+    console.error("Error actualizando categoría:", error);
+    res.status(500).json({ error: "Error al actualizar categoría" });
+  }
+};
 
 /**
  * Eliminar categoría

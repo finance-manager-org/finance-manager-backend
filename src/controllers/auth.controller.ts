@@ -361,3 +361,201 @@ export const resetPass = async (req: Request, res: Response) => {
     });
   }
 };
+
+// Actualizar perfil (nickname y/o email)
+export const updateProfile = async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    const { nickname, email } = req.body;
+
+    if (!userId) {
+      return res.status(401).json({ error: "No autenticado" });
+    }
+
+    // Validar que al menos un campo sea proporcionado
+    if (!nickname && !email) {
+      return res.status(400).json({ 
+        error: "Debes proporcionar al menos un campo para actualizar" 
+      });
+    }
+
+    // Si se está actualizando el email, verificar que no esté en uso
+    if (email) {
+      const existingUser = await prisma.user.findUnique({
+        where: { email },
+      });
+
+      if (existingUser && existingUser.id !== userId) {
+        return res.status(400).json({ 
+          error: "El correo electrónico ya está en uso" 
+        });
+      }
+    }
+
+    // Preparar datos para actualizar
+    const updateData: any = {};
+    if (nickname) updateData.nickname = nickname;
+    if (email) updateData.email = email;
+
+    const updatedUser = await prisma.user.update({
+      where: { id: userId },
+      data: updateData,
+    });
+
+    res.json({
+      message: "Perfil actualizado exitosamente",
+      user: excludePassword(updatedUser),
+    });
+  } catch (error) {
+    console.error("Error en updateProfile:", error);
+    res.status(500).json({ error: "Error al actualizar perfil" });
+  }
+};
+
+// Cambiar contraseña (requiere contraseña actual)
+export const changePassword = async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+
+    if (!userId) {
+      return res.status(401).json({ error: "No autenticado" });
+    }
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({
+        error: "Todos los campos son requeridos",
+      });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        error: "Las contraseñas nuevas no coinciden",
+      });
+    }
+
+    // Validar formato de la nueva contraseña
+    const regex =
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#.])[A-Za-z\d@$!%*?&#.]{8,}$/;
+    if (!regex.test(newPassword)) {
+      return res.status(400).json({
+        error:
+          "La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula, un número y un carácter especial",
+      });
+    }
+
+    // Obtener usuario y verificar contraseña actual
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: "Usuario no encontrado" });
+    }
+
+    const isPasswordValid = await bcrypt.compare(currentPassword, user.password);
+    if (!isPasswordValid) {
+      return res.status(401).json({ error: "Contraseña actual incorrecta" });
+    }
+
+    // Hash de la nueva contraseña
+    const hashedPassword = await bcrypt.hash(newPassword, SALT_ROUNDS);
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { password: hashedPassword },
+    });
+
+    return res.status(200).json({
+      message: "Contraseña actualizada correctamente",
+    });
+  } catch (error) {
+    console.error("Error en changePassword:", error);
+    return res.status(500).json({
+      error: "Error al cambiar contraseña",
+    });
+  }
+};
+
+// Eliminar cuenta de usuario
+export const deleteAccount = async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    const { password } = req.body;
+
+    if (!userId) {
+      return res.status(401).json({ error: "No autenticado" });
+    }
+
+    if (!password) {
+      return res.status(400).json({
+        error: "La contraseña es requerida para eliminar la cuenta",
+      });
+    }
+
+    // Obtener usuario y verificar contraseña
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: "Usuario no encontrado" });
+    }
+
+    const isPasswordValid = await bcrypt.compare(password, user.password);
+    if (!isPasswordValid) {
+      return res.status(401).json({ error: "Contraseña incorrecta" });
+    }
+
+    // Eliminar todas las sesiones del usuario
+    await prisma.userSession.deleteMany({
+      where: { userId },
+    });
+
+    // Eliminar todos los registros de reseteo de contraseña
+    await prisma.passwordReset.deleteMany({
+      where: { userId },
+    });
+
+    // Eliminar todas las cuentas del usuario
+    await prisma.account.deleteMany({
+      where: { userId },
+    });
+
+    // Finalmente, eliminar el usuario
+    await prisma.user.delete({
+      where: { id: userId },
+    });
+
+    // Limpiar cookies
+    res.clearCookie("AccessToken", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      path: "/",
+    });
+
+    res.clearCookie("RefreshToken", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      path: "/",
+    });
+
+    res.clearCookie("deviceId", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      path: "/",
+    });
+
+    return res.status(200).json({
+      message: "Cuenta eliminada exitosamente",
+    });
+  } catch (error) {
+    console.error("Error en deleteAccount:", error);
+    return res.status(500).json({
+      error: "Error al eliminar cuenta",
+    });
+  }
+};

@@ -34,10 +34,12 @@ export const createAccount = async (req: Request, res: Response) => {
  */
 export const getAccountsByUser = async (req: Request, res: Response) => {
   try {
-    const { userId } = req.params;
+    // Route is defined as GET /api/account/:id so the param name is `id`.
+    // Use the `id` param as the userId to query accounts.
+    const { id } = req.params;
 
     const accounts = await prisma.account.findMany({
-      where: { userId: Number(userId) },
+      where: { userId: Number(id) },
       include: { category: true, tags: true },
     });
 
@@ -52,35 +54,35 @@ export const getAccountsByUser = async (req: Request, res: Response) => {
  * Actualizar una cuenta
  */
 export const updateAccount = async (req: Request, res: Response) => {
-    try {
-      const { id } = req.params;
-      const { name, money, categoryId } = req.body;
-  
-      // Buscar la cuenta actual
-      const existing = await prisma.account.findUnique({
-        where: { id: Number(id) },
-      });
-  
-      if (!existing) {
-        return res.status(404).json({ error: "Cuenta no encontrada" });
-      }
-  
-      const updated = await prisma.account.update({
-        where: { id: Number(id) },
-        data: {
-          name: name ?? existing.name,
-          money: money !== undefined ? money : existing.money,
-          categoryId: categoryId ?? existing.categoryId,
-        },
-      });
-  
-      res.json({ message: "Cuenta actualizada", account: updated });
-    } catch (error) {
-      console.error("Error actualizando cuenta:", error);
-      res.status(500).json({ error: "Error al actualizar cuenta" });
+  try {
+    const { id } = req.params;
+    const { name, money, categoryId } = req.body;
+
+    // Buscar la cuenta actual
+    const existing = await prisma.account.findUnique({
+      where: { id: Number(id) },
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: "Cuenta no encontrada" });
     }
-  };
-  
+
+    const updated = await prisma.account.update({
+      where: { id: Number(id) },
+      data: {
+        name: name ?? existing.name,
+        money: money !== undefined ? money : existing.money,
+        categoryId: categoryId ?? existing.categoryId,
+      },
+    });
+
+    res.json({ message: "Cuenta actualizada", account: updated });
+  } catch (error) {
+    console.error("Error actualizando cuenta:", error);
+    res.status(500).json({ error: "Error al actualizar cuenta" });
+  }
+};
+
 /**
  * Eliminar una cuenta
  */

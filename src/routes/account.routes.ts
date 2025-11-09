@@ -13,7 +13,7 @@ const router = Router();
 
 router.post("/", verifyToken, createAccount);
 router.get("/:id", verifyToken, getAccountsByUser);
-router.put("/", verifyToken, updateAccount);
-router.delete("/", verifyToken, deleteAccount);
+router.put("/:id", verifyToken, updateAccount);
+router.delete("/:id", verifyToken, deleteAccount);
 
 export default router;
