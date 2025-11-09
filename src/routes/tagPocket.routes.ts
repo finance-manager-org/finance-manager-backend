@@ -1,20 +1,19 @@
 import { Router } from "express";
 
 import {
-    createTagPocket,
-    getTagsByAccount,
-    updateTagPocket,
-    deleteTagPocket
+  createTagPocket,
+  getTagsByAccount,
+  updateTagPocket,
+  deleteTagPocket,
 } from "../controllers/tagPocket.controller";
 
 import verifyToken from "../middlewares/auth.middleware";
 
 const router = Router();
 
-router.post("/",createTagPocket,verifyToken);
-router.get("/:id",getTagsByAccount,verifyToken);
-router.put("/",updateTagPocket,verifyToken);
-router.delete("/",deleteTagPocket,verifyToken);
-
+router.post("/", verifyToken, createTagPocket);
+router.get("/:id", verifyToken, getTagsByAccount);
+router.put("/", verifyToken, updateTagPocket);
+router.delete("/", verifyToken, deleteTagPocket);
 
 export default router;
