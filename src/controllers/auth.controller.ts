@@ -242,7 +242,7 @@ export const getProfile = async (req: Request, res: Response) => {
   }
 };
 
-import crypto from "crypto";
+
 
 export const recoverPass = async (req: Request, res: Response) => {
   try {
@@ -338,8 +338,7 @@ export const resetPass = async (req: Request, res: Response) => {
       });
     }
 
-    const saltRounds = 10;
-    const hashedPassword = await bcrypt.hash(password, saltRounds);
+    const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
 
     await prisma.user.update({
       where: { id: resetRecord.userId },
