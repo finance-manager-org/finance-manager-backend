@@ -13,9 +13,19 @@ const JWT_SECRET = process.env.JWT_SECRET as string;
 const SALT_ROUNDS = 10;
 
 // Función para excluir campos sensibles
-const excludePassword = (user: any): UserResponse => {
-  const { contraseña, ...userWithoutPassword } = user;
-  return userWithoutPassword;
+export const excludePassword = async (user: any) => {
+
+  const role = await prisma.role.findUnique({ where: { id: user.roleId } });
+  const data = {
+    "id": user.id,
+    "email": user.email,
+    "nickname": user.nickname,
+    "role": role?.name,
+    "createdAt": user.createdAt,
+    "updatedAt": user.updatedAt
+
+  };
+  return data;
 };
 
 export const refreshToken = async (req: Request, res: Response) => {
@@ -55,7 +65,7 @@ export const refreshToken = async (req: Request, res: Response) => {
 
 export const signup = async (req: Request, res: Response) => {
   try {
-    const { nickname, email, password } = req.body;
+    const { nickname, email, password, roleId } = req.body;
 
     const existingUser = await prisma.user.findUnique({
       where: { email },
@@ -75,12 +85,13 @@ export const signup = async (req: Request, res: Response) => {
         email: email,
         password: hashedPassword,
         nickname: nickname,
+        roleId: roleId
       },
     });
 
     res.status(201).json({
       message: "Usuario registrado exitosamente",
-      user: excludePassword(newUser),
+      user: await excludePassword(newUser),
     });
   } catch (error) {
     console.error("Error en signup:", error);
@@ -166,7 +177,7 @@ export const login = async (req: Request, res: Response) => {
 
     return res.status(200).json({
       message: "Inicio de sesión exitoso",
-      user: excludePassword(user),
+      user: await excludePassword(user),
     });
   } catch (error) {
     console.error("Error en login:", error);
@@ -235,13 +246,26 @@ export const getProfile = async (req: Request, res: Response) => {
       return res.status(404).json({ error: "Usuario no encontrado" });
     }
 
-    res.json({ user: excludePassword(user) });
+    const role = await prisma.role.findUnique({
+      where: {id: user.roleId}
+    });
+
+    if (!role){
+      return res.status(404).json({ error: "Rol no encontrado" });
+    }
+
+    const resData = {
+      "nickname": user.nickname,
+      "email": user.email,
+      "rol": role.name
+    }
+
+    res.json({ user: await excludePassword(user) });
   } catch (error) {
     console.error("Error en getProfile:", error);
     res.status(500).json({ error: "Error al obtener perfil" });
   }
 };
-
 
 
 export const recoverPass = async (req: Request, res: Response) => {
@@ -403,7 +427,7 @@ export const updateProfile = async (req: Request, res: Response) => {
 
     res.json({
       message: "Perfil actualizado exitosamente",
-      user: excludePassword(updatedUser),
+      user: await excludePassword(updatedUser),
     });
   } catch (error) {
     console.error("Error en updateProfile:", error);

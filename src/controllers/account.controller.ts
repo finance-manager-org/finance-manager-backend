@@ -7,7 +7,9 @@ import prisma from "../config/db";
  */
 export const createAccount = async (req: Request, res: Response) => {
   try {
-    const { name, money, userId, categoryId } = req.body;
+    const { name, money, userId, description, categoryId } = req.body;
+
+    console.log(req.body);
 
     if (!userId || !categoryId) {
       return res.status(400).json({ error: "Faltan userId o categoryId" });
@@ -18,9 +20,19 @@ export const createAccount = async (req: Request, res: Response) => {
         name,
         money: money ?? 0,
         userId,
+        description,
         categoryId,
       },
     });
+
+    /*
+    const genetalTag = await prisma.tagPocket.create({
+      data:{
+        name:"General",
+        accountId: account.id
+      }
+    });
+    */
 
     res.status(201).json({ message: "Cuenta creada exitosamente", account });
   } catch (error) {

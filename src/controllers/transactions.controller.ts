@@ -1,6 +1,99 @@
 import { Request, Response } from "express";
 import prisma from "../config/db";
 
+const revertAccountFromDeletedTransaction = async (res: Response, transactionId: number) => {
+  // Buscar la transacción con su tag y cuenta asociada
+  const transaction = await prisma.transaction.findUnique({
+    where: { id: transactionId },
+    include: {
+      tag: {
+        include: { account: true },
+      },
+    },
+  });
+
+  if (!transaction || !transaction.tag || !transaction.tag.account) {
+    return res.status(404).json({ error: "Transacción, tag o cuenta no encontrada" });
+  }
+
+  const account = transaction.tag.account;
+  let newBalance = account.money;
+
+  // Revertir el efecto de la transacción
+  newBalance += transaction.isIncome
+    ? -transaction.amount // si era ingreso, ahora se resta
+    : transaction.amount; // si era gasto, ahora se suma
+
+  // Validar que el saldo no quede negativo después del ajuste
+  if (newBalance < 0) {
+    return res.status(409).json({ error: "La eliminación deja el saldo en negativo" });
+  }
+
+  // Actualizar cuenta
+  await prisma.account.update({
+    where: { id: account.id },
+    data: { money: newBalance },
+  });
+
+  // Eliminar la transacción
+  await prisma.transaction.delete({
+    where: { id: transactionId },
+  });
+
+  return res.status(200).json({ message: "Transacción eliminada y cuenta actualizada correctamente" });
+};
+
+
+const updateAccountRelatedToTransaction = async (
+  res: Response,
+  transaction: any,
+  isUpdate = false
+) => {
+  const tag = await prisma.tagPocket.findUnique({
+    where: { id: transaction.tagId },
+    include: { account: true },
+  });
+
+  if (!tag || !tag.account) {
+    return res.status(404).json({ error: "Cuenta o tag no encontrada" });
+  }
+
+  const account = tag.account;
+  let newBalance = account.money;
+
+  if (isUpdate) {
+    // Si es una actualización, busca la transacción anterior
+    const oldTransaction = await prisma.transaction.findUnique({
+      where: { id: transaction.id },
+    });
+
+    if (!oldTransaction) {
+      return res.status(404).json({ error: "Transacción anterior no encontrada" });
+    }
+
+    // Reviertes el efecto de la transacción anterior
+    newBalance += oldTransaction.isIncome
+      ? -oldTransaction.amount
+      : oldTransaction.amount;
+  }
+
+  // Aplicas el efecto de la nueva transacción
+  newBalance += transaction.isIncome ? transaction.amount : -transaction.amount;
+
+  // Validación para no dejar la cuenta en negativo
+  if (newBalance < 0) {
+    return res.status(409).json({ error: "Dinero insuficiente en la cuenta" });
+  }
+
+  await prisma.account.update({
+    where: { id: account.id },
+    data: { money: newBalance },
+  });
+
+  return res.status(200).json({ message: "Cuenta actualizada correctamente" });
+};
+
+
 /**
  * Crear una transacción
  */
@@ -17,6 +110,8 @@ export const createTransaction = async (req: Request, res: Response) => {
         tagId,
       },
     });
+
+    await updateAccountRelatedToTransaction(res,transaction);
 
     res.status(201).json({ message: "Transacción creada", transaction });
   } catch (error) {
@@ -98,6 +193,8 @@ export const updateTransaction = async (req: Request, res: Response) => {
         where: { id: Number(id) },
         data: dataToUpdate,
       });
+
+      await updateAccountRelatedToTransaction(res,updated,true);
   
       res.json({
         message: "Transacción actualizada correctamente",
@@ -116,6 +213,16 @@ export const updateTransaction = async (req: Request, res: Response) => {
 export const deleteTransaction = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+
+    const transaction = await prisma.transaction.findUnique({
+      where: { id: Number(id) },
+    });
+    
+    if (!transaction)
+      return res.status(404).json({ error: "Transacción no encontrada" });
+    
+
+    await revertAccountFromDeletedTransaction(res,transaction.id);
 
     await prisma.transaction.delete({
       where: { id: Number(id) },
