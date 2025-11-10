@@ -374,8 +374,8 @@ export const updateProfile = async (req: Request, res: Response) => {
 
     // Validar que al menos un campo sea proporcionado
     if (!nickname && !email) {
-      return res.status(400).json({ 
-        error: "Debes proporcionar al menos un campo para actualizar" 
+      return res.status(400).json({
+        error: "Debes proporcionar al menos un campo para actualizar",
       });
     }
 
@@ -386,8 +386,8 @@ export const updateProfile = async (req: Request, res: Response) => {
       });
 
       if (existingUser && existingUser.id !== userId) {
-        return res.status(400).json({ 
-          error: "El correo electrónico ya está en uso" 
+        return res.status(400).json({
+          error: "El correo electrónico ya está en uso",
         });
       }
     }
@@ -453,7 +453,10 @@ export const changePassword = async (req: Request, res: Response) => {
       return res.status(404).json({ error: "Usuario no encontrado" });
     }
 
-    const isPasswordValid = await bcrypt.compare(currentPassword, user.password);
+    const isPasswordValid = await bcrypt.compare(
+      currentPassword,
+      user.password
+    );
     if (!isPasswordValid) {
       return res.status(401).json({ error: "Contraseña actual incorrecta" });
     }
