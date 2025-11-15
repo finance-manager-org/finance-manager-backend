@@ -14,7 +14,7 @@ const SALT_ROUNDS = 10;
 
 // Función para excluir campos sensibles
 const excludePassword = (user: any): UserResponse => {
-  const { contraseña, ...userWithoutPassword } = user;
+  const { password, ...userWithoutPassword } = user;
   return userWithoutPassword;
 };
 
@@ -55,6 +55,12 @@ export const refreshToken = async (req: Request, res: Response) => {
 
 export const signup = async (req: Request, res: Response) => {
   try {
+    console.log("📝 Signup request received:", { 
+      nickname: req.body.nickname, 
+      email: req.body.email,
+      hasPassword: !!req.body.password 
+    });
+
     const { nickname, email, password } = req.body;
 
     const existingUser = await prisma.user.findUnique({
@@ -67,6 +73,18 @@ export const signup = async (req: Request, res: Response) => {
         .json({ error: "El correo electrónico ya está registrado" });
     }
 
+    // Obtener o crear el rol por defecto "user"
+    let defaultRole = await prisma.role.findUnique({
+      where: { name: "user" },
+    });
+
+    if (!defaultRole) {
+      // Crear el rol "user" si no existe
+      defaultRole = await prisma.role.create({
+        data: { name: "user" },
+      });
+    }
+
     // Hash de la contraseña
     const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
 
@@ -75,21 +93,29 @@ export const signup = async (req: Request, res: Response) => {
         email: email,
         password: hashedPassword,
         nickname: nickname,
+        roleId: defaultRole.id,
       },
     });
+
+    console.log("✅ User created successfully:", newUser.id);
 
     res.status(201).json({
       message: "Usuario registrado exitosamente",
       user: excludePassword(newUser),
     });
   } catch (error) {
-    console.error("Error en signup:", error);
+    console.error("❌ Error en signup:", error);
     res.status(500).json({ error: "Error al registrar usuario" });
   }
 };
 
 export const login = async (req: Request, res: Response) => {
   try {
+    console.log("🔐 Login request received:", { 
+      email: req.body.email,
+      hasPassword: !!req.body.password 
+    });
+
     const { email, password } = req.body;
     let { deviceId } = req.cookies;
 
@@ -98,11 +124,13 @@ export const login = async (req: Request, res: Response) => {
     });
 
     if (!user) {
+      console.log("❌ User not found:", email);
       return res.status(401).json({ error: "Credenciales inválidas" });
     }
 
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
+      console.log("❌ Invalid password for:", email);
       return res.status(401).json({ error: "Credenciales inválidas" });
     }
 
@@ -164,12 +192,14 @@ export const login = async (req: Request, res: Response) => {
       maxAge: 365 * 24 * 60 * 60 * 1000, // 1 año
     });
 
+    console.log("✅ Login successful for:", email);
+
     return res.status(200).json({
       message: "Inicio de sesión exitoso",
       user: excludePassword(user),
     });
   } catch (error) {
-    console.error("Error en login:", error);
+    console.error("❌ Error en login:", error);
     return res.status(500).json({ error: "Error al iniciar sesión" });
   }
 };

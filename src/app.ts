@@ -25,6 +25,12 @@ app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Logger middleware para debugging
+app.use((req, res, next) => {
+  console.log(`📨 ${req.method} ${req.path}`);
+  next();
+});
+
 // Rutas
 app.use("/api/auth", authRoutes);
 app.use("/api/transaction",transactionRoutes);
