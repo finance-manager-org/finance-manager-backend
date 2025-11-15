@@ -19,11 +19,11 @@ const router = Router();
 
 router.post("/", verifyToken, createTransaction);
 router.get("/", verifyToken, getAllTransactions);
+router.get("/date/:date", verifyToken, getTransactionsByDate);
+router.get("/type/:type/date/:date", verifyToken, getTransactionsByTypeAndDate);
 router.get("/:id", verifyToken, getTransactionById);
-router.get("/byDate", verifyToken, getTransactionsByDate);
-router.get("/byTypeDate", verifyToken, getTransactionsByTypeAndDate);
-router.put("/", verifyToken, updateTransaction);
-router.delete("/", verifyToken, deleteTransaction);
+router.put("/:id", verifyToken, updateTransaction);
+router.delete("/:id", verifyToken, deleteTransaction);
 
 /*
 router.post("/signup", signupValidation, validate, signup);
