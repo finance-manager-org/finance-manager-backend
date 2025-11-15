@@ -37,13 +37,63 @@ export const getTagsByAccount = async (req: Request, res: Response) => {
 
     const tags = await prisma.tagPocket.findMany({
       where: { accountId: Number(accountId) },
-      include: { transactions: true, goals: true },
+      include: { 
+        transactions: {
+          orderBy: { transactionDate: 'desc' },
+          take: 5
+        },
+      },
     });
 
     res.json(tags);
   } catch (error) {
     console.error("Error obteniendo TagPockets:", error);
     res.status(500).json({ error: "Error al obtener TagPockets" });
+  }
+};
+
+/**
+ * Obtener todos los TagPockets del usuario (todas las cuentas)
+ */
+export const getAllUserTags = async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: "No autenticado" });
+    }
+
+    // Obtener todas las cuentas del usuario
+    const accounts = await prisma.account.findMany({
+      where: { userId },
+      select: { id: true },
+    });
+
+    const accountIds = accounts.map((acc) => acc.id);
+
+    // Obtener todas las tags de esas cuentas
+    const tags = await prisma.tagPocket.findMany({
+      where: { accountId: { in: accountIds } },
+      include: {
+        account: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        transactions: {
+          select: {
+            id: true,
+          },
+        },
+      },
+      orderBy: { name: 'asc' },
+    });
+
+    res.json(tags);
+  } catch (error) {
+    console.error("Error obteniendo todas las tags del usuario:", error);
+    res.status(500).json({ error: "Error al obtener tags" });
   }
 };
 
